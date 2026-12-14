@@ -16,16 +16,31 @@ class JobPosting(BaseModel):
     #   salary_lpa: a float or None, default None, and it can't be negative (hint: Field(default=None, ge=0))
     #   remote: bool, default False
     #   location: str or None, default None
-    pass
+    title: str
+    company: str
+    url: HttpUrl
+    salary_lpa: float | None = Field(default=None, ge = 0)
+    remote: bool = Field(default = False)
+    location: str | None = Field(default = None)
 
     # TODO 2.2 · Clean up the title with a @field_validator("title"):
     #   strip spaces at both ends and squash repeated spaces inside ("  ML   Engineer " -> "ML Engineer").
     #   If nothing is left, raise ValueError("title can't be empty").
+    @field_validator("title")
+    def title_validator(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            raise ValueError("title can't be empty")
+        return cleaned
 
     # TODO 2.3 · Add a @model_validator(mode="after"):
     #   an on-site job (remote is False) must have a location.
     #   If it's missing, raise ValueError("location is required for on-site jobs"). Return self otherwise.
-
+    @model_validator(mode='after')
+    def remote_validator(self):
+        if not self.remote and (self.location is None):
+            raise ValueError("location is required for on-site jobs")
+        return self
 
 def parse_postings(raw: list[dict]) -> tuple[list[JobPosting], list[str]]:
     """TODO 2.4 · Validate every record.
@@ -35,4 +50,18 @@ def parse_postings(raw: list[dict]) -> tuple[list[JobPosting], list[str]]:
     e.g. "record 3: url: Input should be a valid URL, relative URL without a base"
     (index starts at 0; field is the first item of the error's "loc", or "posting" if loc is empty)
     """
-    raise NotImplementedError
+    valid_postings: list[JobPosting] = []
+    errors: list[str] = []
+
+    for index, item in enumerate(raw):
+        try:
+            posting = JobPosting.model_validate(item)
+            valid_postings.append(posting)
+        except ValidationError as exc:
+            first_err = exc.errors()[0]
+            loc = first_err.get("loc", ())
+            field = loc[0] if loc else "posting"
+            message = first_err["msg"]
+            errors.append(f"record {index}: {field}: {message}")
+
+    return valid_postings, errors
