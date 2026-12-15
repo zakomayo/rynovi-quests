@@ -65,3 +65,5 @@ def parse_postings(raw: list[dict]) -> tuple[list[JobPosting], list[str]]:
             errors.append(f"record {index}: {field}: {message}")
 
     return valid_postings, errors
+
+    # go through it again to revise
